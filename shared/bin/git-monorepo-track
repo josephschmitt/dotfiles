@@ -13,6 +13,13 @@
 # `fetch.prune` / `git remote prune` don't help: they drop stale
 # remote-tracking refs, not the configured refspec line demanding the fetch.
 #
+# So `track` writes a trailing-wildcard refspec (+refs/heads/<branch>*:...)
+# instead of an exact one. A wildcard refspec matches zero-or-more refs, so
+# the branch disappearing is a no-op rather than a fatal error, and plain
+# `git pull` / `git fetch` stay safe. The cost is that it also fetches
+# siblings sharing the prefix (<branch>-v2); harmless. Exact refspecs written
+# by older versions are still cleaned up by untrack / prune-tracks.
+#
 # This script centralizes the add + removal paths so the fragile refspec
 # plumbing lives in one place instead of being duplicated as embedded shell
 # across each profile's .gitconfig-monorepo. The monorepo [alias] block wires
@@ -45,14 +52,26 @@ git prune-tracks / git pl (defined in .gitconfig-monorepo).
 EOF
 }
 
-# Remove the fetch refspec whose source ref is refs/heads/<branch> (or a bare
-# <branch> as written by `git remote set-branches --add`). --unset returns 5
-# when nothing matches, which is fine here -- swallow it.
+# Refspec that fetches <branch> into the remote-tracking namespace. The
+# trailing `*` is deliberate: see the header for why it must be a wildcard.
+tracking_spec() {
+  printf '+refs/heads/%s*:refs/remotes/%s/%s*' "$2" "$1" "$2"
+}
+
+# Remove every form of fetch refspec for <branch>: the current wildcard form,
+# the exact form, and a bare <branch> as written by `git remote set-branches
+# --add`. --fixed-value avoids regex-metacharacter surprises in branch names
+# (`.` etc.); --unset returns 5 when nothing matches, which is fine here --
+# swallow it.
 untrack_branch() {
   _remote="$1"
   _branch="$2"
-  git config --unset "remote.$_remote.fetch" "^\+*refs/heads/$_branch:" 2>/dev/null || true
-  git config --unset "remote.$_remote.fetch" "^$_branch\$" 2>/dev/null || true
+  for _spec in \
+    "$(tracking_spec "$_remote" "$_branch")" \
+    "+refs/heads/$_branch:refs/remotes/$_remote/$_branch" \
+    "$_branch"; do
+    git config --fixed-value --unset-all "remote.$_remote.fetch" "$_spec" 2>/dev/null || true
+  done
 }
 
 cmd_track() {
@@ -90,15 +109,11 @@ cmd_track() {
     exit 1
   fi
 
-  # Exact (non-regex) match on the refspec source; a substring match let an
-  # unrelated line (e.g. refs/heads/origin/<branch>) suppress adding the
-  # correct one, and branch names can contain regex metacharacters like `.`.
-  if ! git config --get-all "remote.$remote.fetch" | awk -v want="$branch" '
-      { s = $0; sub(/^\+/, "", s); sub(/:.*/, "", s); sub(/^refs\/heads\//, "", s)
-        if (s == want) found = 1 }
-      END { exit !found }'; then
-    git remote set-branches --add "$remote" "$branch"
-  fi
+  # Drop any legacy exact refspec for this branch (it would wedge fetches once
+  # the branch is deleted) and then add the wildcard form if it isn't there.
+  spec=$(tracking_spec "$remote" "$branch")
+  untrack_branch "$remote" "$branch"
+  git config --add "remote.$remote.fetch" "$spec"
   git fetch "$remote" "$branch" || exit $?
 
   if git show-ref --verify --quiet "refs/heads/$branch"; then
