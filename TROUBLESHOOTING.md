@@ -30,6 +30,14 @@ git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
 ~/.config/tmux/plugins/tpm/bin/install_plugins
 ```
 
+### Claude Code loses its proxy/model settings after `./install.sh` on a remote-sandbox or crafting box
+
+**Symptom:** After running `./install.sh` (or `crafting/bin/bootstrap.sh`), `~/.claude/settings.json` is gone. Claude Code no longer goes through the LiteLLM proxy and the model settings are lost. Running `compass machine setup ai_tools_config` puts it back.
+
+**Cause:** `remote-sandbox/.hooks/pre-stow.sh` and `crafting/bin/bootstrap.sh` deleted any non-symlink `~/.claude/settings.json`, to clear the way for a stowed copy. Then the profiles stopped shipping `settings.json` (it now comes from `compass machine setup`, with our overrides in the stowed `settings.local.json`). After that, the cleanup just deleted the generated file and nothing replaced it.
+
+**Fix:** Both scripts no longer remove `~/.claude/settings.json`. Pull the dotfiles and run `compass machine setup ai_tools_config` once more. Later installs leave the file alone.
+
 ## tmux
 
 ### Server exited unexpectedly
