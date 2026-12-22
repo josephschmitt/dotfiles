@@ -68,17 +68,19 @@ async function popup({ title, cmd, width = 0.8, height = 0.8, persist = false })
   setShared("leader.top", { title, persist, terminal, overlay });
 }
 
-// New space in ~/development on the focused space's machine. home() is the Mac's
-// home, and a remote machine has no /Users/<you>/development: Herdr then fails
-// with "cannot start /bin/zsh: No such file or directory" (the missing folder,
-// not zsh). So on a remote, ask that machine for the path, falling back to its
-// home if it has no ~/development.
+// New space in ~/development on the focused space's machine. Never build the
+// folder from home(): that's the Mac's home, and when the window is attached to
+// a Linux server (Crafting sandbox) its spaces have no `machine` but still run
+// there, so /Users/<you>/development doesn't exist and Herdr fails with
+// "cannot start /bin/zsh: No such file or directory" (the folder, not zsh).
+// hc runs the lookup on the server that owns the space (--on for remotes), so
+// $HOME expands on the right box. Falls back to that home without ~/development.
 async function newSpace() {
   const { machine } = here();
-  if (!machine) return run("space.new", { folder: `${home()}/development`, machine: "" });
-  const r = await hc(["exec", "--on", machine, "--", "sh", "-c", 'cd "$HOME/development" 2>/dev/null || cd "$HOME"; pwd']);
-  if (r.code !== 0) return notify({ title: "New space failed", body: (r.stderr || r.stdout).trim(), level: "error" });
-  run("space.new", { folder: r.stdout.trim(), machine });
+  const r = await hc(["exec", ...(machine ? ["--on", machine] : []), "--", "sh", "-c", 'cd "$HOME/development" 2>/dev/null || cd "$HOME"; pwd']);
+  const folder = r.code === 0 ? r.stdout.trim() : "";
+  if (!folder) return notify({ title: "New space failed", body: (r.stderr || r.stdout || "no folder from hc exec").trim(), level: "error" });
+  run("space.new", machine ? { folder, machine } : { folder });
 }
 
 // Set by the open leader: closes it (once).

@@ -138,11 +138,11 @@ An explicit `--cwd` outranks `new_cwd`, so new spaces still land in `~/developme
 
 **Symptom:** With a Crafting space focused, leader `N` (new space in `~/development`) fails with `cannot start a terminal: terminal.run: cannot start "/bin/zsh": No such file or directory (os error 2)`. It works on local spaces. `/bin/zsh` exists on the sandbox, and `~/.local/state/herdr-core/default/holder.log` there logs the same error.
 
-**Cause:** The `N` item passed `folder: ${home()}/development`. `home()` is the Mac's home (`/Users/<you>`), but the new space opens on the focused space's machine, where that folder doesn't exist. Herdr reports a missing cwd as if the program were missing: `hc run --cwd /does/not/exist -- true` prints the same `cannot start "true": No such file or directory`.
+**Cause:** The `N` item passed `folder: ${home()}/development`. `home()` is the Mac's home (`/Users/<you>`), but the new space runs on the server the window is attached to, where that folder doesn't exist. Herdr reports a missing cwd as if the program were missing: `hc run --cwd /does/not/exist -- true` prints the same `cannot start "true": No such file or directory`. A first fix only looked the folder up for spaces with a `machine` set. That didn't help: when the window is attached to the sandbox's server, its spaces have no `machine` (they're local to that server), so the code still sent `home()`.
 
-**Fix:** `newSpace()` in `shared/.config/herdr-app/mods/leader/main.js`: on a remote space, it runs `hc exec --on <machine>` to resolve `~/development` (or the home folder if that's missing) on that machine and passes the result with `machine`. Local spaces keep the Mac path and pin `machine: ""`.
+**Fix:** `newSpace()` in `shared/.config/herdr-app/mods/leader/main.js` always resolves the folder with `hc exec` (plus `--on <machine>` for remote spaces), which runs on the server that owns the space, so `$HOME/development` expands on the right box. It falls back to that box's home if `~/development` is missing.
 
-**Takeaway:** In app mods, never send `home()` paths to a remote. `os error 2` with a shell that exists means the cwd is the problem.
+**Takeaway:** In app mods, never send `home()` paths into a space, even one without a `machine`. `os error 2` with a shell that exists means the cwd is the problem.
 
 ## Rex
 
