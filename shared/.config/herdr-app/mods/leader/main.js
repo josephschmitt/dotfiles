@@ -80,7 +80,10 @@ async function newSpace() {
   const r = await hc(["exec", ...(machine ? ["--on", machine] : []), "--", "sh", "-c", 'cd "$HOME/development" 2>/dev/null || cd "$HOME"; pwd']);
   const folder = r.code === 0 ? r.stdout.trim() : "";
   if (!folder) return notify({ title: "New space failed", body: (r.stderr || r.stdout || "no folder from hc exec").trim(), level: "error" });
-  run("space.new", machine ? { folder, machine } : { folder });
+  // TEMP DEBUG (remove once the Crafting new-space bug is understood).
+  const f = focused();
+  const res = await Promise.resolve(run("space.new", machine ? { folder, machine } : { folder })).catch((e) => `threw: ${e}`);
+  notify({ title: "newSpace debug", body: JSON.stringify({ machine, folder, focusedSpace: f?.space, spaceMachine: spaces().find((s) => s.id === f?.space)?.machine, home: home(), res }), level: "info" });
 }
 
 // Set by the open leader: closes it (once).
