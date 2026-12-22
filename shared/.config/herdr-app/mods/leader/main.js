@@ -68,6 +68,19 @@ async function popup({ title, cmd, width = 0.8, height = 0.8, persist = false })
   setShared("leader.top", { title, persist, terminal, overlay });
 }
 
+// New space in ~/development on the focused space's machine. home() is the Mac's
+// home, and a remote machine has no /Users/<you>/development: Herdr then fails
+// with "cannot start /bin/zsh: No such file or directory" (the missing folder,
+// not zsh). So on a remote, ask that machine for the path, falling back to its
+// home if it has no ~/development.
+async function newSpace() {
+  const { machine } = here();
+  if (!machine) return run("space.new", { folder: `${home()}/development`, machine: "" });
+  const r = await hc(["exec", "--on", machine, "--", "sh", "-c", 'cd "$HOME/development" 2>/dev/null || cd "$HOME"; pwd']);
+  if (r.code !== 0) return notify({ title: "New space failed", body: (r.stderr || r.stdout).trim(), level: "error" });
+  run("space.new", { folder: r.stdout.trim(), machine });
+}
+
 // Set by the open leader: closes it (once).
 let closeLeader = () => {};
 
@@ -118,7 +131,7 @@ const ITEMS = [
   { group: "Tabs", keys: ["T"], show: "T", label: "Rename tab", act: () => run("tab.rename") },
   { group: "Tabs", keys: ["X"], show: "X", label: "Close tab", act: () => run("tab.close") },
 
-  { group: "Spaces", keys: ["N"], show: "N", label: "New space (~/development)", act: () => run("space.new", { folder: `${home()}/development` }) },
+  { group: "Spaces", keys: ["N"], show: "N", label: "New space (~/development)", act: () => newSpace() },
   { group: "Spaces", keys: ["o"], show: "o", label: "Go to…", act: () => run("mod.open", { name: "picker" }) },
   { group: "Spaces", keys: ["O"], show: "O", label: "Project picker (pj)", act: () => run("mod.open", { name: "pj-picker" }) },
   { group: "Spaces", keys: ["w"], show: "w", label: "All worktrees", act: () => worktrees("all") },

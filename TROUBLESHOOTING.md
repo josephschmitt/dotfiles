@@ -134,6 +134,16 @@ An explicit `--cwd` outranks `new_cwd`, so new spaces still land in `~/developme
 
 **Takeaway:** A `[[keys.command]]` on a key doesn't clear a native default on the same key. Run `keymap-check`, which merges `herdr --default-config` into what it reads, after binding a new prefix key.
 
+### Herdr mac app: `space.new failed … cannot start "/bin/zsh": No such file or directory` on the Crafting sandbox
+
+**Symptom:** With a Crafting space focused, leader `N` (new space in `~/development`) fails with `cannot start a terminal: terminal.run: cannot start "/bin/zsh": No such file or directory (os error 2)`. It works on local spaces. `/bin/zsh` exists on the sandbox, and `~/.local/state/herdr-core/default/holder.log` there logs the same error.
+
+**Cause:** The `N` item passed `folder: ${home()}/development`. `home()` is the Mac's home (`/Users/<you>`), but the new space opens on the focused space's machine, where that folder doesn't exist. Herdr reports a missing cwd as if the program were missing: `hc run --cwd /does/not/exist -- true` prints the same `cannot start "true": No such file or directory`.
+
+**Fix:** `newSpace()` in `shared/.config/herdr-app/mods/leader/main.js`: on a remote space, it runs `hc exec --on <machine>` to resolve `~/development` (or the home folder if that's missing) on that machine and passes the result with `machine`. Local spaces keep the Mac path and pin `machine: ""`.
+
+**Takeaway:** In app mods, never send `home()` paths to a remote. `os error 2` with a shell that exists means the cwd is the problem.
+
 ## Rex
 
 ### Popups on a remote Rex server fail with `no such file or directory: /Users/…`

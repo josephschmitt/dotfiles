@@ -31,7 +31,7 @@ Why `alt`: matches tmux-tilish / vim-tmux-navigator. Needs `option_as_alt` (Sett
 | `\` / `\|` | Split down / right |
 | `x` / `z` | Close / zoom pane |
 | `n`, `[`, `]`, `T`, `X` | New, previous, next, rename, close tab |
-| `N` | New space in `~/development` |
+| `N` | New space in `~/development` on the focused space's machine (a remote one resolves its own `~/development`, else its home) |
 | `o` | Go to… (picker) |
 | `O` | Project picker (`pj`; focuses the project's existing space or creates one; see [pj project picker](#pj-project-picker-modspj-picker)) |
 | `w` / `W` / `B` / `D` | All worktrees (every repo) / worktree picker for this repo (find-or-create) / branch picker (existing branch -> worktree) / remove this worktree (`wt-picker`; see [Worktree picker](#worktree-picker-modswt-picker)). `w` works from any space; on a remote space `W`, `B` and `D` open the shipped `worktree` mod's dialogs instead |
