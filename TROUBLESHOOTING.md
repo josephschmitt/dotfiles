@@ -180,6 +180,18 @@ An explicit `--cwd` outranks `new_cwd`, so new spaces still land in `~/developme
 
 **Fix:** `rex-wt` now opens each worktree as a tab in its repo's session. Tabs are made and focused server-side, and the switch is skipped when the target is the session the popup runs in (`$REX_SESSION`), so worktrees of the repo you're in no longer need Remote Control. When a switch to another session is still needed and refused, `rex-open` prints rex's real error and exits 2. The pickers show "Opened, but Rex needs Remote Control to switch to it" for that, not "Failed". Turn Remote Control on to have them switch for you.
 
+## Claude Code
+
+### Every tool call shows `PreToolUse:<Tool> hook failed` / `Warning: Resolving node "latest" is slower than providing an exact version.` (Crafting sandbox)
+
+**Symptom:** Every Bash/Edit/etc. call in Claude Code prints `PreToolUse:Bash hook failed` followed by hnvm's `Resolving node "latest"` warning. `node --version` in a shell fails the same way and ends with `Failed to find a matching version for "latest"!`.
+
+**Cause:** The only PreToolUse hook is the `cc-safety-net` plugin, which runs bare `node`. On the sandbox `node` is the hnvm shim, and the untracked `~/.hnvmrc` had `HNVM_NODE=latest`. In December 2026 npm's `node` package tagged `27.0.0-alpha.0.4.0` as `latest`. hnvm only accepts `X.Y.Z`, so it drops to its local-version fallback. That fallback is broken on Linux: `xargs -0 basename` hands GNU `basename` several paths without `-a` ("extra operand"). So `node` exits 1. hnvm caches a resolved range for only 60 s (`HNVM_RANGE_CACHE`), so it hits this on almost every hook call. Side effect: the safety net wasn't checking anything while this was broken.
+
+**Fix:** Pin an exact version in `~/.hnvmrc` (`HNVM_NODE=26.15.1`) and add `HNVM_QUIET=true` so hnvm's banner stays out of hook output. Check with `node --version`. `~/.hnvmrc` isn't in the dotfiles, so redo this on a new sandbox.
+
+**Takeaway:** Never use `latest` or ranges for `HNVM_NODE` in a file that hooks or scripts depend on. Bump the pin by hand.
+
 ## Homebrew / nix-darwin
 
 ### `brew bundle` fails with `undefined method 'to_sym' for nil` in `cask_struct_generator.rb`
